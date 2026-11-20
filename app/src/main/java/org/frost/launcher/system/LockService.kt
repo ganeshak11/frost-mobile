@@ -2,6 +2,9 @@ package org.frost.launcher.system
 
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
+import android.app.KeyguardManager
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -10,17 +13,37 @@ import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
 
 /**
- * Only performs global actions for Frost: lock the screen (double-tap) and open
- * the notification shade (swipe down). It reads no events and no window content.
+ * Frost's accessibility service: global actions only (lock the screen, open the
+ * notification shade, screenshot) and the Frost Notes strip and panel, which are
+ * kept off the lock screen. It reads no events and no window content.
  */
 class LockService : AccessibilityService() {
     private var notes: NotesOverlay? = null
 
+    /**
+     * Notes never show on the lock screen: when the screen goes off the panel closes and
+     * the strip goes away; the strip comes back only once the phone is unlocked.
+     */
+    private val screen = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            when (i.action) {
+                Intent.ACTION_SCREEN_OFF -> { notes?.close(); notes?.hideStrip() }
+                Intent.ACTION_USER_PRESENT -> refreshStrip()
+                Intent.ACTION_SCREEN_ON -> if (!isLocked(c)) refreshStrip()
+            }
+        }
+    }
+
     override fun onServiceConnected() {
         instance = this
-        notes = NotesOverlay(this).also { it.showStrip() }
+        notes = NotesOverlay(this)
+        registerReceiver(screen, IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT)
+        })
+        if (!isLocked(this)) notes?.showStrip()
     }
     override fun onUnbind(intent: Intent?): Boolean {
+        runCatching { unregisterReceiver(screen) }
         notes?.destroy(); notes = null
         instance = null
         return super.onUnbind(intent)
@@ -31,6 +54,10 @@ class LockService : AccessibilityService() {
     companion object {
         @SuppressLint("StaticFieldLeak")
         private var instance: LockService? = null
+
+        /** The lock screen is up (or the phone is locked behind it). */
+        fun isLocked(ctx: Context): Boolean =
+            ctx.getSystemService(KeyguardManager::class.java).isKeyguardLocked
 
         fun isEnabled(ctx: Context): Boolean {
             val me = ComponentName(ctx, LockService::class.java).flattenToString()
@@ -63,6 +90,7 @@ class LockService : AccessibilityService() {
         /** From a quick settings tile: fold the panel away first, then open the notes. */
         fun openNotesFromPanel(): Boolean {
             val s = instance ?: return false
+            if (isLocked(s)) return true          // never over the lock screen (the tile asks to unlock first)
             s.performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ s.notes?.open() }, 300)
             return true
@@ -70,8 +98,9 @@ class LockService : AccessibilityService() {
 
         /** Show or hide the strip after the setting changes. */
         fun refreshStrip() {
-            val n = instance?.notes ?: return
-            if (org.frost.launcher.Services.prefs.notesStrip) n.showStrip() else n.hideStrip()
+            val s = instance ?: return
+            val n = s.notes ?: return
+            if (org.frost.launcher.Services.prefs.notesStrip && !isLocked(s)) n.showStrip() else n.hideStrip()
         }
 
         fun notesOpen(): Boolean = instance?.notes?.isOpen == true

@@ -24,6 +24,10 @@ private fun TileService.idle() { qsTile?.apply { state = Tile.STATE_INACTIVE; up
 class NotesTile : TileService() {
     override fun onStartListening() = idle()
     override fun onClick() {
+        // from the lock screen: unlock first, then open
+        if (isLocked) unlockAndRun { open() } else open()
+    }
+    private fun open() {
         if (!LockService.openNotesFromPanel()) openAndCollapse(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
     }
 }
@@ -31,7 +35,10 @@ class NotesTile : TileService() {
 /** Spotlight: Frost's home with the search open. */
 class SpotlightTile : TileService() {
     override fun onStartListening() = idle()
-    override fun onClick() = openAndCollapse(Intent(this, MainActivity::class.java).setAction(MainActivity.ACTION_SPOTLIGHT))
+    override fun onClick() {
+        val open = { openAndCollapse(Intent(this, MainActivity::class.java).setAction(MainActivity.ACTION_SPOTLIGHT)) }
+        if (isLocked) unlockAndRun { open() } else open()
+    }
 }
 
 /** Lock the screen. */

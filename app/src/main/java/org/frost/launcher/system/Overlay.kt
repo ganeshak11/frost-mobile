@@ -55,7 +55,7 @@ class NotesOverlay(private val ctx: Context) {
     val store by lazy { NotesStore(ctx) }
 
     fun showStrip() {
-        if (strip != null || !Services.prefs.notesStrip) return
+        if (strip != null || !Services.prefs.notesStrip || LockService.isLocked(ctx)) return
         val v = StripView(ctx) { open() }
         val lp = WindowManager.LayoutParams(
             (22 * dp).toInt(), (84 * dp).toInt(),
@@ -74,6 +74,7 @@ class NotesOverlay(private val ctx: Context) {
 
     fun open() {
         if (panel != null) return
+        if (LockService.isLocked(ctx)) return          // notes are private: never over the lock screen
         Services.link.kick()                  // fetch the laptop's latest notes as the panel opens
         strip?.visibility = View.GONE
         val o = OverlayOwner()

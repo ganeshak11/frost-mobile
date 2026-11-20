@@ -113,10 +113,16 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent { FrostTheme { Root(homePresses, spotlightRequests, ::addWidget) } }
         if (intent?.action == ACTION_SPOTLIGHT) spotlightRequests.tryEmit(Unit)
+        // added later: writing the laptop's events into a local calendar (asked once)
+        if (Services.prefs.askedPermissions && !Services.prefs.askedWriteCalendar &&
+            checkSelfPermission(Manifest.permission.WRITE_CALENDAR) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            Services.prefs.askedWriteCalendar = true
+            permissions.launch(arrayOf(Manifest.permission.WRITE_CALENDAR))
+        }
         if (!Services.prefs.askedPermissions) {
             Services.prefs.askedPermissions = true
             permissions.launch(arrayOf(
-                Manifest.permission.READ_CALENDAR, Manifest.permission.READ_CONTACTS,
+                Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR, Manifest.permission.READ_CONTACTS,
                 Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO,
                 Manifest.permission.READ_MEDIA_AUDIO, Manifest.permission.RECORD_AUDIO,
             ))

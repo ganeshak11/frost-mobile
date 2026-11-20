@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <!-- Calendar card and Spotlight's contacts and files. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- the laptop's events go into a local "Laptop" calendar on this phone (never uploaded) -->
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />

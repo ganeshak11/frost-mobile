@@ -68,6 +68,7 @@ class Link(private val ctx: Context) {
             runCatching { send("POST", "/phone/status", status().toString().toByteArray()) }
             if (LockService.notesOpen().not()) runCatching { syncNotes() }.onFailure { lastError = "notes: ${it.message}" }
             runCatching { syncScreenTime() }.onFailure { lastError = "screen time: ${it.message}" }
+            runCatching { syncCalendar() }.onFailure { lastError = "calendar: ${it.message}" }
             lastSync = System.currentTimeMillis()
         } catch (e: Exception) {
             online = false
@@ -90,6 +91,17 @@ class Link(private val ctx: Context) {
             } ?: JSONObject.NULL)
             .put("screentime_today", if (PhoneScreenTime.hasAccess(ctx)) PhoneScreenTime.total(PhoneScreenTime.day(ctx, LocalDate.now())) else JSONObject.NULL)
             .put("at", System.currentTimeMillis() / 1000)
+    }
+
+    // ---- calendar -----------------------------------------------------------------------
+    /** Phone events to the laptop's Agenda; the laptop's events into the local "Laptop (Frost)" calendar. */
+    private fun syncCalendar() {
+        send("POST", "/calendar/phone", LaptopCalendar.phoneEvents(ctx).toString().toByteArray())
+        val laptopCal = JSONObject(get("/calendar/laptop"))
+        if (!laptopCal.has("local") && !laptopCal.has("feeds")) return
+        val hashFile = File(ctx.filesDir, "laptop-calendar.hash")
+        val last = runCatching { hashFile.readText() }.getOrNull()
+        LaptopCalendar.apply(ctx, laptopCal, last)?.let { (_, hash) -> hashFile.writeText(hash) }
     }
 
     // ---- screen time --------------------------------------------------------------------

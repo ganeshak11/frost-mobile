@@ -23,6 +23,7 @@ class Prefs(context: Context) {
     /** Spotlight's pin: stay open after opening something. */
     var pinned by bool("pinned", false)
     var askedPermissions by bool("askedPermissions", false)
+    var askedWriteCalendar by bool("askedWriteCalendar", false)
     /** "frost" (red symbol on a glass tile) or "original". */
     var iconStyle by string("iconStyle", "frost")
     /** Frost Notes' strip at the top-right edge, over every app. */

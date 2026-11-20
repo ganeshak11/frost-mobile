@@ -24,7 +24,7 @@ import java.util.TimeZone
 
 /** Which cards each layout profile keeps (Frost's Default / Focus / Minimal). */
 val Profiles = mapOf(
-    "Default" to setOf("music", "laptop", "weather", "screentime", "calendar"),
+    "Default" to setOf("music", "laptop", "observe", "weather", "screentime", "calendar"),
     "Focus" to setOf("music", "calendar", "screentime"),
     "Minimal" to emptySet(),
 )

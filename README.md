@@ -16,7 +16,8 @@ Built for and tested on an Infinix GT 20 Pro (Android 16, XOS), with no root.
   now), Google search, your Android widgets, and a dock of four apps (phone, messages, Chrome,
   camera).
 - **Frost widgets** (swipe right): Chronos, Music (artwork glow, beat bars, seek, controls), Laptop,
-  Weather, Screen Time (phone and laptop together) and Calendar.
+  Fortis Observe (today's portfolio traffic, once its token is set in Frost settings), Weather,
+  Screen Time (phone and laptop together) and Calendar.
 - **Apps** (swipe left): every app as a list with a `* # A–Z` strip; drag it to glide to a letter
   while the other letters' apps blur. Hold an app for its shortcuts, App info, Play Store, Uninstall.
 - **Spotlight** (swipe up): apps, contacts, settings pages, calculator (`= 1250 * 1.18`), units and

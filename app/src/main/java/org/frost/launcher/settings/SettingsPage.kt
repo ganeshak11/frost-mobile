@@ -104,6 +104,12 @@ fun SettingsPage(onClose: () -> Unit) {
                         link.online, "Sync now") { link.kick() }
                     Field("Laptop address (Tailscale)", prefs.linkHost) { prefs.linkHost = it.trim(); link.kick() }
 
+                    Section("Fortis Observe")
+                    FText("Today's portfolio traffic as a card on the Frost widgets page. The token is the dashboard's WIDGET_TOKEN; it only reads counts and page paths.",
+                        size = 13.sp, color = Frost.muted, maxLines = 4)
+                    Field("Dashboard address", prefs.observeUrl) { prefs.observeUrl = it.trim().trimEnd('/') }
+                    Field("Widget token", prefs.observeToken) { prefs.observeToken = it.trim(); prefs.observeCache = "" }
+
                     Section("Frost Notes and tiles")
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FText("Notes strip", Modifier.width(90.dp), size = 14.sp, color = Frost.muted)

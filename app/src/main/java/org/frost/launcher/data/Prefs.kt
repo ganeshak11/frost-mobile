@@ -31,6 +31,10 @@ class Prefs(context: Context) {
     var lastNote by string("lastNote", "")
     /** Frost Link: the laptop's Tailscale address and port. */
     var linkHost by string("linkHost", "100.96.179.60:47830")
+    /** Fortis Observe: the dashboard's address and its read-only WIDGET_TOKEN. */
+    var observeUrl by string("observeUrl", "https://analytics.ganeshangadi.online")
+    var observeToken by string("observeToken", "")
+    var observeCache by string("observeCache", "")
     /** Widgets on the desk page, as JSON: [{id, x, y}]. */
     var widgets by string("widgets", "[]")
 

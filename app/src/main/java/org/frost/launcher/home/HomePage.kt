@@ -79,6 +79,7 @@ fun HomePage(scroll: ScrollState, visible: Boolean, onMenu: () -> Unit, onSwipeD
             m?.let { MusicCard(it, beats.bars, ticking = visible && Services.foreground) }
         }
         if ("laptop" in keep) LaptopCard(polling = visible && Services.foreground)
+        if ("observe" in keep && prefs.observeToken.isNotBlank()) ObserveCard(polling = visible && Services.foreground)
         if ("weather" in keep) WeatherCard()
         if ("screentime" in keep) ScreenTimeCard()
         if ("calendar" in keep) CalendarCard(now.toLocalDate())

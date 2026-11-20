@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lock_desc">Lets Frost lock the screen when you double-tap an empty part of the home screen, open notifications when you swipe down, and show Frost Notes over any app from a thin strip at the top-right edge. It reads nothing on screen.</string>
+</resources>

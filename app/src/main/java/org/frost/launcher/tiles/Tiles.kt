@@ -1,0 +1,43 @@
+package org.frost.launcher.tiles
+
+import android.app.PendingIntent
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
+import android.service.quicksettings.Tile
+import android.service.quicksettings.TileService
+import org.frost.launcher.MainActivity
+import org.frost.launcher.system.LockService
+
+/** Open an activity and fold the quick settings panel away. */
+@Suppress("DEPRECATION")
+private fun TileService.openAndCollapse(intent: Intent) {
+    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    if (Build.VERSION.SDK_INT >= 34)
+        startActivityAndCollapse(PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+    else startActivityAndCollapse(intent)
+}
+
+private fun TileService.idle() { qsTile?.apply { state = Tile.STATE_INACTIVE; updateTile() } }
+
+/** Frost Notes over whatever app is open. */
+class NotesTile : TileService() {
+    override fun onStartListening() = idle()
+    override fun onClick() {
+        if (!LockService.openNotesFromPanel()) openAndCollapse(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    }
+}
+
+/** Spotlight: Frost's home with the search open. */
+class SpotlightTile : TileService() {
+    override fun onStartListening() = idle()
+    override fun onClick() = openAndCollapse(Intent(this, MainActivity::class.java).setAction(MainActivity.ACTION_SPOTLIGHT))
+}
+
+/** Lock the screen. */
+class LockTile : TileService() {
+    override fun onStartListening() = idle()
+    override fun onClick() {
+        if (!LockService.tryLock()) openAndCollapse(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    }
+}

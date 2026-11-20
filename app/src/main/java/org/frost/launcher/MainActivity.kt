@@ -131,6 +131,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        Services.foreground = true
         Services.media.start()
         runCatching { Widgets.host.startListening() }
         Services.permissionsVersion++     // permissions may have changed in Settings meanwhile
@@ -138,6 +139,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        Services.foreground = false
         Services.media.stop()
         runCatching { Widgets.host.stopListening() }
         super.onStop()

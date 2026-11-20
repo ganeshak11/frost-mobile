@@ -21,6 +21,7 @@ import kotlinx.coroutines.withContext
 import org.frost.launcher.Services
 import org.frost.launcher.data.Beats
 import org.frost.launcher.ui.homeGestures
+import org.frost.launcher.ui.rememberNow
 import java.time.LocalDateTime
 
 /** The home page: nothing but Frost's cards. Scrolling past the end opens Spotlight. */
@@ -29,9 +30,7 @@ fun HomePage(scroll: ScrollState, visible: Boolean, onMenu: () -> Unit, onSwipeD
     val ctx = LocalContext.current
     val prefs = Services.prefs
     val media = Services.media
-    val now by produceState(LocalDateTime.now()) {
-        while (true) { value = LocalDateTime.now(); delay(1000L - System.currentTimeMillis() % 1000L) }
-    }
+    val now by rememberNow()
     // first name for the greeting, from the phone owner's profile card
     val name by produceState<String?>(null, Services.permissionsVersion) {
         value = withContext(Dispatchers.IO) {
@@ -46,14 +45,20 @@ fun HomePage(scroll: ScrollState, visible: Boolean, onMenu: () -> Unit, onSwipeD
 
     // music: while playing, and for 30 s after a pause
     val m = media.info
-    var lastPlaying by remember { mutableLongStateOf(0L) }
+    // the moment playback last stopped; the card stays 30 s after that
+    var pausedAt by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(m?.playing) { if (m?.playing != true) pausedAt = System.currentTimeMillis() }
     var tick by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(m?.playing) { if (m?.playing == true) lastPlaying = System.currentTimeMillis() }
-    LaunchedEffect(Unit) { while (true) { delay(1000); tick = System.currentTimeMillis(); if (m?.playing == true) lastPlaying = tick } }
-    val musicActive = m != null && m.title.isNotEmpty() && (m.playing || tick - lastPlaying < 30_000)
+    LaunchedEffect(m?.playing, Services.foreground) {
+        if (m?.playing == true || !Services.foreground) return@LaunchedEffect
+        while (System.currentTimeMillis() - pausedAt < 31_000) { delay(1000); tick = System.currentTimeMillis() }
+        tick = System.currentTimeMillis()
+    }
+    val musicActive = m != null && m.title.isNotEmpty() && (m.playing || maxOf(tick, System.currentTimeMillis()) - pausedAt < 30_000)
 
     val beats = remember { Beats() }
-    val wantBeats = visible && musicActive && m?.playing == true
+    // the beat bars listen to the audio output: only while this page is actually on screen
+    val wantBeats = visible && Services.foreground && musicActive && m?.playing == true
     DisposableEffect(wantBeats) {
         if (wantBeats) beats.start() else beats.stop()
         onDispose { beats.stop() }
@@ -71,9 +76,9 @@ fun HomePage(scroll: ScrollState, visible: Boolean, onMenu: () -> Unit, onSwipeD
             ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
         AnimatedVisibility(musicActive && "music" in keep, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-            m?.let { MusicCard(it, beats.bars) }
+            m?.let { MusicCard(it, beats.bars, ticking = visible && Services.foreground) }
         }
-        if ("laptop" in keep) LaptopCard()
+        if ("laptop" in keep) LaptopCard(polling = visible && Services.foreground)
         if ("weather" in keep) WeatherCard()
         if ("screentime" in keep) ScreenTimeCard()
         if ("calendar" in keep) CalendarCard(now.toLocalDate())

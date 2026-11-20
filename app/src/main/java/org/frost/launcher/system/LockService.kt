@@ -37,9 +37,11 @@ class LockService : AccessibilityService() {
     override fun onServiceConnected() {
         instance = this
         notes = NotesOverlay(this)
-        registerReceiver(screen, IntentFilter().apply {
+        val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT)
-        })
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(screen, filter, Context.RECEIVER_NOT_EXPORTED)
+        else registerReceiver(screen, filter)
         if (!isLocked(this)) notes?.showStrip()
     }
     override fun onUnbind(intent: Intent?): Boolean {

@@ -45,10 +45,10 @@ private val LaptopColor = Frost.fill
  * controls) and its screen time today. Comes from frost-link over Tailscale.
  */
 @Composable
-fun LaptopCard() {
+fun LaptopCard(polling: Boolean = true) {
     val link = Services.link
     val l = link.laptop
-    LaunchedEffect(Unit) { while (true) { link.refreshLaptop(); delay(10_000) } }
+    LaunchedEffect(polling) { while (polling) { link.refreshLaptop(); delay(10_000) } }
     GlassCard(Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

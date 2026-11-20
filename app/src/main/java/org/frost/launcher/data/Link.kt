@@ -45,8 +45,18 @@ class Link(private val ctx: Context) {
 
     private val base get() = "http://" + Services.prefs.linkHost
 
+    /**
+     * Every 3 minutes while the screen is on. With the screen off nothing runs (Android
+     * would mostly hold it back anyway); turning Frost on screen again syncs at once.
+     */
     fun start() {
-        scope.launch { while (true) { syncAll(); delay(3 * 60_000L) } }
+        scope.launch {
+            val power = ctx.getSystemService(android.os.PowerManager::class.java)
+            while (true) {
+                if (power.isInteractive) syncAll()
+                delay(3 * 60_000L)
+            }
+        }
     }
 
     fun kick() { scope.launch { syncAll() } }
@@ -95,8 +105,15 @@ class Link(private val ctx: Context) {
 
     // ---- calendar -----------------------------------------------------------------------
     /** Phone events to the laptop's Agenda; the laptop's events into the local "Laptop (Frost)" calendar. */
+    private var sentCalendar = ""
+    private var sentCalendarAt = 0L
     private fun syncCalendar() {
-        send("POST", "/calendar/phone", LaptopCalendar.phoneEvents(ctx).toString().toByteArray())
+        val mine = LaptopCalendar.phoneEvents(ctx)
+        val events = mine.getJSONArray("events").toString()
+        if (events != sentCalendar || System.currentTimeMillis() - sentCalendarAt > 30 * 60_000L) {
+            send("POST", "/calendar/phone", mine.toString().toByteArray())
+            sentCalendar = events; sentCalendarAt = System.currentTimeMillis()
+        }
         val laptopCal = JSONObject(get("/calendar/laptop"))
         if (!laptopCal.has("local") && !laptopCal.has("feeds")) return
         val hashFile = File(ctx.filesDir, "laptop-calendar.hash")
@@ -170,7 +187,7 @@ class Link(private val ctx: Context) {
                 l == bs -> pull(id)
                 r == bs -> push(id, lb!!)
                 else -> {   // both changed since the last sync: keep both
-                    val mine = "$id-phone"
+                    val mine = "$id-phone-" + java.text.SimpleDateFormat("yyyyMMddHHmmss", java.util.Locale.US).format(java.util.Date())
                     st.writeSynced(mine, lb!!, File(st.dir, "$id.md").lastModified() / 1000.0)
                     push(mine, lb)
                     pull(id)

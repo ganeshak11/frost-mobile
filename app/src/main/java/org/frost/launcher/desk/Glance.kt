@@ -37,8 +37,7 @@ import kotlin.math.roundToInt
 fun Glance(modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     val prefs = Services.prefs
-    var minute by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(Unit) { while (true) { minute++; delay(60_000L - System.currentTimeMillis() % 60_000L) } }
+    val minute by rememberNow(60_000L)
 
     val next by produceState<CalEvent?>(null, minute, Services.permissionsVersion) {
         value = withContext(Dispatchers.IO) {

@@ -50,11 +50,11 @@ private fun clock(ms: Long): String {
  * bar and shuffle / previous / play-pause / next / repeat.
  */
 @Composable
-fun MusicCard(m: MediaInfo, bars: FloatArray) {
+fun MusicCard(m: MediaInfo, bars: FloatArray, ticking: Boolean = true) {
     val media = Services.media
     val art = remember(m.art) { m.art?.asImageBitmap() }
     var pos by remember { mutableLongStateOf(m.positionNow()) }
-    LaunchedEffect(m) { while (true) { pos = m.positionNow(); delay(250) } }
+    LaunchedEffect(m, ticking) { pos = m.positionNow(); while (ticking) { delay(250); pos = m.positionNow() } }
 
     GlassCard(
         Modifier.fillMaxWidth(),

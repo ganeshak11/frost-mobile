@@ -30,7 +30,20 @@ object PhoneScreenTime {
         return homes.toSet() + setOf(ctx.packageName, "com.android.systemui", "android")
     }
 
+    private val cache = HashMap<LocalDate, Pair<Long, JSONObject>>()
+
+    /** [compute], remembered: past days for good, today for a minute. */
+    @Synchronized
     fun day(ctx: Context, date: LocalDate): JSONObject {
+        val now = System.currentTimeMillis()
+        val hit = cache[date]
+        val today = LocalDate.now()
+        if (hit != null && (date < today || now - hit.first < 60_000)) return hit.second
+        cache.keys.removeAll { it < today.minusDays(10) }
+        return compute(ctx, date).also { cache[date] = now to it }
+    }
+
+    private fun compute(ctx: Context, date: LocalDate): JSONObject {
         val zone = ZoneId.systemDefault()
         val start = date.atStartOfDay(zone).toInstant().toEpochMilli()
         val end = minOf(date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli(), System.currentTimeMillis())

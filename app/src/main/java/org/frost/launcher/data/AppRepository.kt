@@ -41,11 +41,11 @@ class AppRepository(private val context: Context) {
         private set
 
     private val callback = object : LauncherApps.Callback() {
-        override fun onPackageRemoved(p: String, u: UserHandle) = reload()
-        override fun onPackageAdded(p: String, u: UserHandle) = reload()
-        override fun onPackageChanged(p: String, u: UserHandle) = reload()
-        override fun onPackagesAvailable(p: Array<out String>, u: UserHandle, r: Boolean) = reload()
-        override fun onPackagesUnavailable(p: Array<out String>, u: UserHandle, r: Boolean) = reload()
+        override fun onPackageRemoved(p: String, u: UserHandle) = reload(setOf(p))
+        override fun onPackageAdded(p: String, u: UserHandle) = reload(setOf(p))
+        override fun onPackageChanged(p: String, u: UserHandle) = reload(setOf(p))
+        override fun onPackagesAvailable(p: Array<out String>, u: UserHandle, r: Boolean) = reload(p.toSet())
+        override fun onPackagesUnavailable(p: Array<out String>, u: UserHandle, r: Boolean) = reload(p.toSet())
     }
 
     init {
@@ -53,7 +53,8 @@ class AppRepository(private val context: Context) {
         reload()
     }
 
-    fun reload() {
+    /** Reload the list; only the icons of [changed] packages are rebuilt (null: all of them). */
+    fun reload(changed: Set<String>? = null) {
         scope.launch {
             apps = withContext(Dispatchers.IO) {
                 launcherApps.profiles.flatMap { launcherApps.getActivityList(null, it) }
@@ -61,7 +62,9 @@ class AppRepository(private val context: Context) {
                     .filter { it.packageName != context.packageName }
                     .sortedBy { it.label.lowercase() }
             }
-            icons.evictAll()
+            if (changed == null) icons.evictAll()
+            else icons.snapshot().keys.filter { k -> changed.any { k.startsWith("$it/") } }.forEach { icons.remove(it) }
+            iconVersion++
             preload()
         }
     }
@@ -90,8 +93,12 @@ class AppRepository(private val context: Context) {
 
     suspend fun icon(app: AppEntry): ImageBitmap = icons.get(app.key) ?: withContext(Dispatchers.IO) {
         val density = context.resources.displayMetrics.densityDpi
-        val bmp = if (Services.prefs.iconStyle == "frost") FrostIcons.render(app.info.getIcon(density), 144)
-                  else app.info.getBadgedIcon(density).toBitmap(144, 144)
+        // a broken or missing icon must never take the launcher down: fall back to the default one
+        val raw = runCatching { if (Services.prefs.iconStyle == "frost") app.info.getIcon(density) else app.info.getBadgedIcon(density) }
+            .getOrNull() ?: context.packageManager.defaultActivityIcon
+        val bmp = runCatching {
+            if (Services.prefs.iconStyle == "frost") FrostIcons.render(raw, 144) else raw.toBitmap(144, 144)
+        }.getOrElse { context.packageManager.defaultActivityIcon.toBitmap(144, 144) }
         bmp.asImageBitmap().also { icons.put(app.key, it) }
     }
 

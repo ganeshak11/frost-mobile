@@ -115,7 +115,9 @@ object LaptopCalendar {
 
         val cal = calendarId(ctx) ?: return null
         val cr = ctx.contentResolver
-        cr.delete(asSync(Events.CONTENT_URI), "${Events.CALENDAR_ID} = ?", arrayOf(cal.toString()))
+        val ops = ArrayList<android.content.ContentProviderOperation>()
+        ops += android.content.ContentProviderOperation.newDelete(asSync(Events.CONTENT_URI))
+            .withSelection("${Events.CALENDAR_ID} = ?", arrayOf(cal.toString())).build()
         val zone = ZoneId.systemDefault()
         for (e in evs) {
             val allDay = e.time.isBlank()
@@ -131,8 +133,9 @@ object LaptopCalendar {
                 if (rrule != null) { put(Events.RRULE, rrule); put(Events.DURATION, if (allDay) "P1D" else "PT1H") }
                 else put(Events.DTEND, start + if (allDay) 86_400_000L else 3_600_000L)
             }
-            runCatching { cr.insert(asSync(Events.CONTENT_URI), v) }
+            ops += android.content.ContentProviderOperation.newInsert(asSync(Events.CONTENT_URI)).withValues(v).build()
         }
+        cr.applyBatch(CalendarContract.AUTHORITY, ops)
         return evs.size to hash
     }
 }

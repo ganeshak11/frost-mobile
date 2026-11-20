@@ -95,6 +95,7 @@ class MediaRepo(private val context: Context) {
     private var artJob: Job? = null
     private var artFor: String? = null
     private var art: Bitmap? = null
+    private val labels = mutableMapOf<String, String>()
 
     private val sessionsChanged = MediaSessionManager.OnActiveSessionsChangedListener { list ->
         sessions = list.orEmpty(); pick()
@@ -149,10 +150,12 @@ class MediaRepo(private val context: Context) {
             ?: m?.getString(MediaMetadataCompat.METADATA_KEY_DISPLAY_TITLE) ?: ""
         val actions = st?.actions ?: 0L
         val pkg = c.packageName
-        val label = runCatching {
-            val pm = context.packageManager
-            pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
-        }.getOrDefault(pkg)
+        val label = labels.getOrPut(pkg) {
+            runCatching {
+                val pm = context.packageManager
+                pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+            }.getOrDefault(pkg)
+        }
         loadArt(m)
         info = MediaInfo(
             title = title,

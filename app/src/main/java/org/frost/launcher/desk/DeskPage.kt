@@ -74,9 +74,7 @@ fun DeskPage(scroll: ScrollState, onMenu: () -> Unit, onSwipeDown: () -> Unit, o
 
 @Composable
 private fun ClockTile(modifier: Modifier) {
-    val now by produceState(LocalDateTime.now()) {
-        while (true) { value = LocalDateTime.now(); delay(1000L - System.currentTimeMillis() % 1000L) }
-    }
+    val now by rememberNow()
     val use24h = Services.prefs.use24h
     GlassCard(modifier, contentPadding = PaddingValues(16.dp)) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {

@@ -3,6 +3,7 @@ package org.frost.launcher
 import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.frost.launcher.data.AppRepository
 import org.frost.launcher.data.MediaRepo
@@ -21,6 +22,9 @@ object Services {
     lateinit var apps: AppRepository; private set
     lateinit var media: MediaRepo; private set
     lateinit var link: org.frost.launcher.data.Link; private set
+
+    /** Frost is on screen. Clocks, progress bars, beat bars and polling run only then. */
+    var foreground by mutableStateOf(false)
 
     /** Bumped when runtime permissions change, so cards that read protected data reload. */
     var permissionsVersion by mutableIntStateOf(0)

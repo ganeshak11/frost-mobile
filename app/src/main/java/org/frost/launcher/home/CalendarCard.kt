@@ -59,6 +59,7 @@ fun CalendarCard(today: LocalDate) {
 
     val gridStart = month.atDay(1).let { it.minusDays((it.dayOfWeek.value - 1).toLong()) }   // Monday
     val events by produceState(emptyList<CalEvent>(), month, reload, today, Services.permissionsVersion) {
+        if (reload > 0) kotlinx.coroutines.delay(400)     // a sync writes many events at once: reload once
         val to = maxOf(gridStart.plusDays(42), today.plusDays(15))
         value = withContext(Dispatchers.IO) { CalendarSource.events(ctx, minOf(gridStart, today), to) }
     }

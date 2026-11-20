@@ -6,6 +6,10 @@ Link, the phone and the Frost laptop work as one machine.
 
 Built for and tested on an Infinix GT 20 Pro (Android 16, XOS), with no root.
 
+| Frost widgets | Home | Apps | Spotlight |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/widgets.png" width="200"> | <img src="docs/screenshots/home.png" width="200"> | <img src="docs/screenshots/apps.png" width="200"> | <img src="docs/screenshots/spotlight.png" width="200"> |
+
 ## Pages
 
 - **Desk** (the default home): a 2×2 clock, an at-a-glance line (next event, rain or the weather

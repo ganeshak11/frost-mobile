@@ -20,6 +20,11 @@
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <!-- the notes strip's haptic tick -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- the notes strip and panel over other apps -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- lets Frost switch its accessibility service on only for the moment it locks the screen
+         (granted once over adb), so UPI and banking apps never see a service left on -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" xmlns:tools="http://schemas.android.com/tools" tools:ignore="ProtectedPermissions" />
     <!-- "Make wallpaper parallax-ready" sets a wider copy of your own wallpaper (home screen only). -->
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <!-- Screen time: Android's usage stats (you allow "Usage access" once). -->
@@ -62,11 +67,11 @@
             </intent-filter>
         </service>
 
-        <!-- Double-tap to lock and swipe-down notifications; global actions only. -->
+        <!-- Double-tap to lock and the Lock tile; global actions only, switched on only while locking. -->
         <service
             android:name=".system.LockService"
             android:exported="false"
-            android:label="Frost: lock, notes strip"
+            android:label="Frost: lock screen"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />

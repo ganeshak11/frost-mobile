@@ -8,6 +8,7 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import org.frost.launcher.MainActivity
 import org.frost.launcher.system.LockService
+import org.frost.launcher.system.Notes
 
 /** Open an activity and fold the quick settings panel away. */
 @Suppress("DEPRECATION")
@@ -28,7 +29,8 @@ class NotesTile : TileService() {
         if (isLocked) unlockAndRun { open() } else open()
     }
     private fun open() {
-        if (!LockService.openNotesFromPanel()) openAndCollapse(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        if (!Notes.openFromPanel(this))
+            openAndCollapse(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName")))
     }
 }
 
@@ -45,6 +47,6 @@ class SpotlightTile : TileService() {
 class LockTile : TileService() {
     override fun onStartListening() = idle()
     override fun onClick() {
-        if (!LockService.tryLock()) openAndCollapse(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        if (!LockService.tryLock(this)) openAndCollapse(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
     }
 }

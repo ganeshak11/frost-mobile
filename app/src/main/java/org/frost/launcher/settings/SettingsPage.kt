@@ -66,7 +66,9 @@ fun SettingsPage(onClose: () -> Unit) {
     val prefs = Services.prefs
     val v = Services.permissionsVersion          // re-read the statuses after returning from Android's settings
     val home = remember(v) { isDefaultHome(ctx) }
-    val lock = remember(v) { LockService.isEnabled(ctx) }
+    val onDemand = remember(v) { LockService.onDemand(ctx) }
+    val lock = remember(v) { onDemand || LockService.isEnabled(ctx) }
+    val overlays = remember(v) { org.frost.launcher.system.Notes.allowed(ctx) }
     val notif = remember(v) { NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName) }
     fun open(action: String) = runCatching { ctx.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 
@@ -87,10 +89,14 @@ fun SettingsPage(onClose: () -> Unit) {
                     Section("Home")
                     Status("Default home app", if (home) "Frost is your home app" else "Another launcher is the home app", home,
                         if (home) "Change" else "Set Frost") { open(Settings.ACTION_HOME_SETTINGS) }
-                    Status("Double-tap to lock, notes strip, Lock tile",
-                        if (lock) "On" else "Needs “Frost: lock, notes strip” in Accessibility", lock, if (lock) "Open" else "Turn on") {
-                        LockService.openSettings(ctx)
-                    }
+                    Status("Double-tap to lock, Lock tile",
+                        when {
+                            onDemand -> "On, without staying in Accessibility (UPI apps keep working)"
+                            lock -> "On, but always on in Accessibility: UPI apps will refuse to pay"
+                            else -> "Run once from a computer: adb shell pm grant ${ctx.packageName} android.permission.WRITE_SECURE_SETTINGS"
+                        }, onDemand, "Open") { LockService.openSettings(ctx) }
+                    Status("Frost Notes over other apps", if (overlays) "Display over other apps is on" else "Needs “Display over other apps”",
+                        overlays, if (overlays) "Open" else "Turn on") { org.frost.launcher.system.Notes.askPermission(ctx) }
                     Status("Music card and notification dots", if (notif) "Notification access is on" else "Needs notification access", notif,
                         if (notif) "Open" else "Turn on") { open(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) }
 
@@ -113,8 +119,8 @@ fun SettingsPage(onClose: () -> Unit) {
                     Section("Frost Notes and tiles")
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FText("Notes strip", Modifier.width(90.dp), size = 14.sp, color = Frost.muted)
-                        Chip("Show", prefs.notesStrip) { prefs.notesStrip = true; LockService.refreshStrip() }
-                        Chip("Hide", !prefs.notesStrip) { prefs.notesStrip = false; LockService.refreshStrip() }
+                        Chip("Show", prefs.notesStrip) { prefs.notesStrip = true; org.frost.launcher.system.Notes.refreshStrip() }
+                        Chip("Hide", !prefs.notesStrip) { prefs.notesStrip = false; org.frost.launcher.system.Notes.refreshStrip() }
                     }
                     FText("Add to the phone's quick settings panel:", size = 13.sp, color = Frost.muted)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

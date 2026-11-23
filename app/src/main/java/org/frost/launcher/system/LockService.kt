@@ -1,52 +1,35 @@
 package org.frost.launcher.system
 
+import android.Manifest
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
 import android.app.KeyguardManager
-import android.content.BroadcastReceiver
-import android.content.IntentFilter
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
 
 /**
- * Frost's accessibility service: global actions only (lock the screen, open the
- * notification shade, screenshot) and the Frost Notes strip and panel, which are
- * kept off the lock screen. It reads no events and no window content.
+ * Frost's accessibility service, used only for global actions (lock the screen, screenshot).
+ * It reads no events and no window content.
+ *
+ * It is on only for the moment it is needed. Banking and UPI apps refuse to work while any
+ * accessibility service is enabled, so with WRITE_SECURE_SETTINGS (granted once over adb)
+ * Frost turns the service on, performs the action and turns it straight off again.
  */
 class LockService : AccessibilityService() {
-    private var notes: NotesOverlay? = null
-
-    /**
-     * Notes never show on the lock screen: when the screen goes off the panel closes and
-     * the strip goes away; the strip comes back only once the phone is unlocked.
-     */
-    private val screen = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, i: Intent) {
-            when (i.action) {
-                Intent.ACTION_SCREEN_OFF -> { notes?.close(); notes?.hideStrip() }
-                Intent.ACTION_USER_PRESENT -> refreshStrip()
-                Intent.ACTION_SCREEN_ON -> if (!isLocked(c)) refreshStrip()
-            }
-        }
-    }
-
     override fun onServiceConnected() {
         instance = this
-        notes = NotesOverlay(this)
-        val filter = IntentFilter().apply {
-            addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT)
-        }
-        if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(screen, filter, Context.RECEIVER_NOT_EXPORTED)
-        else registerReceiver(screen, filter)
-        if (!isLocked(this)) notes?.showStrip()
+        val todo = pending.toList(); pending.clear()
+        todo.forEach { performGlobalAction(it) }
+        scheduleOff(this)                 // also switches it off if it was turned on by hand
     }
     override fun onUnbind(intent: Intent?): Boolean {
-        runCatching { unregisterReceiver(screen) }
-        notes?.destroy(); notes = null
         instance = null
         return super.onUnbind(intent)
     }
@@ -56,62 +39,86 @@ class LockService : AccessibilityService() {
     companion object {
         @SuppressLint("StaticFieldLeak")
         private var instance: LockService? = null
+        private val pending = mutableListOf<Int>()
+        private val main = Handler(Looper.getMainLooper())
+        private val off = Runnable { instance?.let { setEnabled(it, false) } }
+        private var giveUp: Runnable? = null
 
         /** The lock screen is up (or the phone is locked behind it). */
         fun isLocked(ctx: Context): Boolean =
             ctx.getSystemService(KeyguardManager::class.java).isKeyguardLocked
 
-        fun isEnabled(ctx: Context): Boolean {
-            val me = ComponentName(ctx, LockService::class.java).flattenToString()
-            val on = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
-            return on.split(':').any { it.equals(me, ignoreCase = true) }
+        /** Frost may switch its own service on and off (adb: pm grant … WRITE_SECURE_SETTINGS). */
+        fun onDemand(ctx: Context): Boolean =
+            ctx.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
+
+        fun isEnabled(ctx: Context): Boolean = enabledList(ctx).any { it.equals(me(ctx), ignoreCase = true) }
+
+        private fun me(ctx: Context) = ComponentName(ctx, LockService::class.java).flattenToString()
+
+        private fun enabledList(ctx: Context): List<String> =
+            (Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: "")
+                .split(':').filter { it.isNotBlank() }
+
+        private fun setEnabled(ctx: Context, on: Boolean) = runCatching {
+            val cr = ctx.contentResolver
+            val others = enabledList(ctx).filterNot { it.equals(me(ctx), ignoreCase = true) }
+            val list = if (on) others + me(ctx) else others
+            Settings.Secure.putString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, list.joinToString(":"))
+            Settings.Secure.putInt(cr, Settings.Secure.ACCESSIBILITY_ENABLED, if (list.isEmpty()) 0 else 1)
         }
 
-        /** Lock the screen, or explain how to turn it on. */
-        fun lock(ctx: Context) {
-            if (instance?.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) == true) return
-            Toast.makeText(ctx, "Turn on “Frost: lock, notes strip” in Accessibility", Toast.LENGTH_LONG).show()
-            openSettings(ctx)
+        private fun scheduleOff(ctx: Context) {
+            if (!onDemand(ctx)) return
+            main.removeCallbacks(off)
+            main.postDelayed(off, 1500)
         }
 
-        /** Open the notification shade. */
-        fun notifications(ctx: Context) {
-            if (instance?.performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS) == true) return
-            runCatching {   // without the service: the status bar's own call (needs EXPAND_STATUS_BAR)
-                val sb = ctx.getSystemService("statusbar")
-                Class.forName("android.app.StatusBarManager").getMethod("expandNotificationsPanel").invoke(sb)
+        /** Run a global action, switching the service on for it if needed. False if it can't. */
+        private fun run(ctx: Context, action: Int): Boolean {
+            instance?.let { s ->
+                val ok = s.performGlobalAction(action)
+                scheduleOff(s)
+                return ok
             }
-        }
-
-        /** Frost Notes over whatever is on screen; false if the service is off. */
-        fun openNotes(): Boolean {
-            val n = instance?.notes ?: return false
-            n.open(); return true
-        }
-
-        /** From a quick settings tile: fold the panel away first, then open the notes. */
-        fun openNotesFromPanel(): Boolean {
-            val s = instance ?: return false
-            if (isLocked(s)) return true          // never over the lock screen (the tile asks to unlock first)
-            s.performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
-            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ s.notes?.open() }, 300)
+            if (!onDemand(ctx)) return false
+            val app = ctx.applicationContext
+            pending += action
+            setEnabled(app, true)
+            // if the system never binds it, don't leave it on
+            giveUp?.let(main::removeCallbacks)
+            giveUp = Runnable { if (instance == null) { pending.clear(); setEnabled(app, false) } }
+                .also { main.postDelayed(it, 4000) }
             return true
         }
 
-        /** Show or hide the strip after the setting changes. */
-        fun refreshStrip() {
-            val s = instance ?: return
-            val n = s.notes ?: return
-            if (org.frost.launcher.Services.prefs.notesStrip && !isLocked(s)) n.showStrip() else n.hideStrip()
+        /** Lock the screen, or explain how to allow it. */
+        fun lock(ctx: Context) {
+            if (tryLock(ctx)) return
+            Toast.makeText(ctx, "Frost can't lock yet: see Frost settings › Home", Toast.LENGTH_LONG).show()
         }
 
-        fun notesOpen(): Boolean = instance?.notes?.isOpen == true
-        fun notesStore() = instance?.notes?.store
+        fun tryLock(ctx: Context): Boolean = run(ctx, GLOBAL_ACTION_LOCK_SCREEN)
 
-        fun tryLock(): Boolean = instance?.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) == true
+        /** Screenshot through the accessibility service; false if it can't. */
+        fun screenshot(ctx: Context): Boolean = run(ctx, GLOBAL_ACTION_TAKE_SCREENSHOT)
 
-        /** Screenshot through the accessibility service; false if it is off. */
-        fun screenshot(): Boolean = instance?.performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT) == true
+        /** Open the notification shade (the status bar's own call; needs no accessibility). */
+        fun notifications(ctx: Context) {
+            val ok = runCatching {
+                val sb = ctx.getSystemService("statusbar")
+                Class.forName("android.app.StatusBarManager").getMethod("expandNotificationsPanel").invoke(sb)
+            }.isSuccess
+            if (!ok) run(ctx, GLOBAL_ACTION_NOTIFICATIONS)
+        }
+
+        /** Fold the notification shade and quick settings away. */
+        fun collapsePanels(ctx: Context) {
+            runCatching {
+                val sb = ctx.getSystemService("statusbar")
+                Class.forName("android.app.StatusBarManager").getMethod("collapsePanels").invoke(sb)
+            }
+        }
 
         fun openSettings(ctx: Context) {
             ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

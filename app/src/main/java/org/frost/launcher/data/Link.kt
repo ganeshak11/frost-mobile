@@ -76,7 +76,7 @@ class Link(private val ctx: Context) {
             laptop = JSONObject(get("/laptop"))
             online = true
             runCatching { send("POST", "/phone/status", status().toString().toByteArray()) }
-            if (LockService.notesOpen().not()) runCatching { syncNotes() }.onFailure { lastError = "notes: ${it.message}" }
+            if (org.frost.launcher.system.Notes.isOpen().not()) runCatching { syncNotes() }.onFailure { lastError = "notes: ${it.message}" }
             runCatching { syncScreenTime() }.onFailure { lastError = "screen time: ${it.message}" }
             runCatching { syncCalendar() }.onFailure { lastError = "calendar: ${it.message}" }
             lastSync = System.currentTimeMillis()
@@ -144,7 +144,7 @@ class Link(private val ctx: Context) {
     }
 
     // ---- notes --------------------------------------------------------------------------
-    private val store: NotesStore get() = LockService.notesStore() ?: NotesStore(ctx)
+    private val store: NotesStore get() = org.frost.launcher.system.Notes.store() ?: NotesStore(ctx)
     private val baseFile get() = File(store.dir, ".sync.json")
 
     private fun sha(b: ByteArray) = MessageDigest.getInstance("SHA-1").digest(b).joinToString("") { "%02x".format(it) }

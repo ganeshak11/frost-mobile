@@ -43,8 +43,8 @@ private class OverlayOwner : LifecycleOwner, SavedStateRegistryOwner {
 
 /**
  * Frost Notes over any app. A thin Frost-red strip sits at the top-right edge;
- * tap it or swipe it left to open the notes panel. Both are accessibility
- * overlays of Frost's own service, so no "draw over apps" permission is needed.
+ * tap it or swipe it left to open the notes panel. Both are app overlays
+ * ("Display over other apps"); [Notes] owns them.
  */
 class NotesOverlay(private val ctx: Context) {
     private val wm = ctx.getSystemService(WindowManager::class.java)
@@ -59,7 +59,7 @@ class NotesOverlay(private val ctx: Context) {
         val v = StripView(ctx) { open() }
         val lp = WindowManager.LayoutParams(
             (22 * dp).toInt(), (84 * dp).toInt(),
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT,
         ).apply { gravity = Gravity.TOP or Gravity.END; y = (96 * dp).toInt() }
@@ -84,7 +84,7 @@ class NotesOverlay(private val ctx: Context) {
         root.setViewTreeSavedStateRegistryOwner(o)
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT,
         ).apply { softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE }

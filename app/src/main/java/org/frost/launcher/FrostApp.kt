@@ -35,5 +35,6 @@ object Services {
         media = MediaRepo(app)
         org.frost.launcher.desk.Widgets.init(app)
         link = org.frost.launcher.data.Link(app).also { it.start() }
+        org.frost.launcher.system.Notes.init(app)
     }
 }

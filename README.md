@@ -61,6 +61,15 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 adb shell cmd package compile -m speed-profile -f org.frost.launcher
 ```
 
+**After a fresh install (or clearing Frost's data), run this once.** It lets Frost switch its
+accessibility service on only while it locks the screen. Without it the service would have to stay
+on all the time, and UPI and banking apps (GPay, PhonePe, BHIM, Paytm) refuse to pay while any
+accessibility service is on:
+
+```bash
+adb shell pm grant org.frost.launcher android.permission.WRITE_SECURE_SETTINGS
+```
+
 The release build is signed with the debug key and minified. Then choose Frost as the home app.
 
 ## Permissions
@@ -74,7 +83,9 @@ Each one is asked for on the phone, and every feature works without the others.
 | Microphone | the Music card's beat bars (the audio output only, while the page is on screen) |
 | Notification access | the Music card and notification dots |
 | Usage access | screen time |
-| Accessibility ("Frost: lock, notes strip") | double-tap to lock, the notes strip; global actions only, reads nothing on screen |
+| Accessibility ("Frost: lock screen") | double-tap to lock and the Lock tile; Frost switches it on only while locking, so UPI and banking apps keep working. Reads nothing on screen |
+| Write secure settings (once, over adb: `adb shell pm grant org.frost.launcher android.permission.WRITE_SECURE_SETTINGS`) | lets Frost switch that service on and off by itself |
+| Display over other apps | the Frost Notes strip and panel |
 
 ## Fonts
 

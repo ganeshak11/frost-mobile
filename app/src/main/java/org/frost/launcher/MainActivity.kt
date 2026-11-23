@@ -135,6 +135,7 @@ class MainActivity : ComponentActivity() {
         Services.media.start()
         runCatching { Widgets.host.startListening() }
         Services.permissionsVersion++     // permissions may have changed in Settings meanwhile
+        org.frost.launcher.system.Notes.refreshStrip()   // e.g. "Display over other apps" was just allowed
         Services.link.kick()
     }
 
@@ -247,7 +248,7 @@ private fun Root(homePresses: SharedFlow<Unit>, spotlightRequests: MutableShared
                 onSettings = { overlay = Overlay.Settings },
                 onNotes = {
                     overlay = null
-                    if (!LockService.openNotes()) LockService.lock(ctx)   // explains how to turn the service on
+                    org.frost.launcher.system.Notes.open(ctx)   // asks for "Display over other apps" if needed
                 },
                 onClose = { overlay = null },
             )

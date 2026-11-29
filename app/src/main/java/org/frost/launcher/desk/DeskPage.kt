@@ -10,6 +10,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.verticalScroll
 import org.frost.launcher.apps.AppMenu
+import org.frost.launcher.apps.AppPlace
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Search
@@ -33,8 +34,8 @@ import java.util.Locale
 
 /**
  * The default home page on a 4-column grid: a 2×2 clock at the top left, a 1×4
- * search bar under it, your widgets below, and a dock of exactly four apps:
- * phone, messages, Chrome and camera. Double-tap empty space to lock, hold it
+ * search bar under it, your widgets and apps below, and a dock of up to five apps
+ * (phone, messages, Chrome and camera until you change it). Double-tap empty space to lock, hold it
  * for the home menu, swipe down for notifications, swipe up for Spotlight.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -42,7 +43,8 @@ import java.util.Locale
 fun DeskPage(scroll: ScrollState, onMenu: () -> Unit, onSwipeDown: () -> Unit, onEditWidget: (PlacedWidget) -> Unit) {
     val ctx = LocalContext.current
     val apps = Services.apps.apps
-    val dock = remember(apps) { dockApps(ctx, apps) }
+    val dock = remember(apps, Services.prefs.dock) { Pins.dock(ctx) }
+    val homeApps = remember(apps, Services.prefs.homeApps) { Pins.home() }
     BoxWithConstraints(
         Modifier.fillMaxSize().homeGestures(atTop = { scroll.value == 0 }, onLongPress = onMenu, onSwipeDown = onSwipeDown)
             .statusBarsPadding().navigationBarsPadding().padding(horizontal = 14.dp, vertical = 12.dp),
@@ -59,14 +61,15 @@ fun DeskPage(scroll: ScrollState, onMenu: () -> Unit, onSwipeDown: () -> Unit, o
             FlowRow(horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(gap)) {
                 Widgets.placed.forEach { w -> key(w.id) { WidgetCell(w, cell, gap, onEditWidget) } }
             }
+            if (homeApps.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(gap)) {
+                homeApps.forEach { a -> key(a.key) { HomeIcon(a, cell) } }
+            }
         }
-        // dock: exactly four apps
-        GlassCard(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), radius = 26.dp,
+        // dock: up to five apps; hold one to remove or move it, add from any app's menu
+        if (dock.isNotEmpty()) GlassCard(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), radius = 26.dp,
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                dock.forEach { app ->
-                    if (app == null) Spacer(Modifier.size(56.dp)) else DockIcon(app)
-                }
+                dock.forEach { app -> key(app.key) { DockIcon(app) } }
             }
         }
     }
@@ -115,7 +118,29 @@ private fun DockIcon(app: AppEntry) {
     var menu by remember { mutableStateOf(false) }
     Box(Modifier.size(56.dp).pressable(onLongClick = { menu = true }) { Services.apps.launch(app) }, contentAlignment = Alignment.Center) {
         icon?.let { Image(it, app.label, Modifier.size(52.dp).badge(app.packageName)) }
-        AppMenu(app, menu) { menu = false }
+        AppMenu(app, menu, place = AppPlace.Dock) { menu = false }
+    }
+}
+
+/** An app placed on the desk page: icon and label in one grid cell. */
+@Composable
+private fun HomeIcon(app: AppEntry, cell: androidx.compose.ui.unit.Dp) {
+    val cached = Services.apps.cachedIcon(app)
+    val icon = cached ?: produceState<ImageBitmap?>(null, app.key, Services.apps.iconVersion) { value = Services.apps.icon(app) }.value
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        Column(
+            Modifier.width(cell).pressable(onLongClick = { menu = true }) { Services.apps.launch(app) }.padding(vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
+                icon?.let { Image(it, app.label, Modifier.size(52.dp).badge(app.packageName)) }
+            }
+            FText(app.label, size = 12.sp, maxLines = 1, align = androidx.compose.ui.text.style.TextAlign.Center,
+                color = Frost.text.copy(alpha = 0.9f))
+        }
+        AppMenu(app, menu, place = AppPlace.Home) { menu = false }
     }
 }
 
@@ -138,7 +163,7 @@ private fun voice(ctx: Context) {
 }
 
 /** The phone's own dialer, messages app and camera, plus Chrome (or the default browser). */
-private fun dockApps(ctx: Context, apps: List<AppEntry>): List<AppEntry?> {
+internal fun defaultDock(ctx: Context, apps: List<AppEntry>): List<AppEntry?> {
     val pm = ctx.packageManager
     fun byPackage(p: String?) = p?.let { pkg -> apps.firstOrNull { it.packageName == pkg } }
     fun resolved(i: Intent) = runCatching { pm.resolveActivity(i, 0)?.activityInfo?.packageName }.getOrNull()

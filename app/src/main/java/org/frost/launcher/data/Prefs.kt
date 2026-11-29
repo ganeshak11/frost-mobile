@@ -37,6 +37,10 @@ class Prefs(context: Context) {
     var observeCache by string("observeCache", "")
     /** Widgets on the desk page, as JSON: [{id, x, y}]. */
     var widgets by string("widgets", "[]")
+    /** Apps placed on the desk page, one AppEntry.key per line. */
+    var homeApps by string("homeApps", "")
+    /** The dock's apps, one key per line; empty until edited (then the default four are used). */
+    var dock by string("dock", "")
 
     private fun bool(k: String, d: Boolean) =
         Pref(mutableStateOf(sp.getBoolean(k, d))) { sp.edit().putBoolean(k, it).apply() }

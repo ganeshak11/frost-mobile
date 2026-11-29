@@ -10,7 +10,12 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.AddToHomeScreen
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Dock
+import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Shop
 import androidx.compose.material3.DropdownMenu
@@ -31,15 +36,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.frost.launcher.Services
 import org.frost.launcher.data.AppEntry
+import org.frost.launcher.desk.Pins
 import org.frost.launcher.ui.FText
 import org.frost.launcher.ui.Frost
 
+/** Where the app whose menu is open sits: the menu offers moving it there. */
+enum class AppPlace { List, Home, Dock }
+
 /**
  * An app's long-press menu: its shortcuts (New chat, Search, …; Android only
- * shares these with the default home app), then App info, Play Store, Uninstall.
+ * shares these with the default home app), then placing it on the home screen
+ * and in the dock, then App info, Play Store, Uninstall.
  */
 @Composable
-fun AppMenu(app: AppEntry, expanded: Boolean, onDismiss: () -> Unit) {
+fun AppMenu(app: AppEntry, expanded: Boolean, place: AppPlace = AppPlace.List, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val la = remember { ctx.getSystemService(LauncherApps::class.java) }
     val shortcuts by produceState<List<Pair<ShortcutInfo, ImageBitmap?>>>(emptyList(), expanded, app.key) {
@@ -72,6 +82,22 @@ fun AppMenu(app: AppEntry, expanded: Boolean, onDismiss: () -> Unit) {
             }, leadingIcon = { icon?.let { Image(it, null, Modifier.size(22.dp)) } }, colors = colors)
         }
         if (shortcuts.isNotEmpty()) HorizontalDivider(color = Frost.faint)
+        fun item(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, act: () -> Unit) =
+            @Composable { DropdownMenuItem({ FText(label, size = 15.sp) }, { onDismiss(); act() },
+                leadingIcon = { Icon(icon, null) }, colors = colors) }
+        if (place == AppPlace.Home) {
+            item("Move left", Icons.AutoMirrored.Rounded.ArrowBack) { Pins.moveHome(app, -1) }()
+            item("Move right", Icons.AutoMirrored.Rounded.ArrowForward) { Pins.moveHome(app, 1) }()
+        }
+        if (place == AppPlace.Dock) {
+            item("Move left", Icons.AutoMirrored.Rounded.ArrowBack) { Pins.moveDock(ctx, app, -1) }()
+            item("Move right", Icons.AutoMirrored.Rounded.ArrowForward) { Pins.moveDock(ctx, app, 1) }()
+        }
+        if (Pins.onHome(app)) item("Remove from home", Icons.Rounded.RemoveCircleOutline) { Pins.removeHome(app) }()
+        else item("Add to home", Icons.Rounded.AddToHomeScreen) { Pins.addHome(app) }()
+        if (Pins.inDock(ctx, app)) item("Remove from dock", Icons.Rounded.RemoveCircleOutline) { Pins.removeDock(ctx, app) }()
+        else if (!Pins.dockFull(ctx)) item("Add to dock", Icons.Rounded.Dock) { Pins.addDock(ctx, app) }()
+        HorizontalDivider(color = Frost.faint)
         DropdownMenuItem({ FText("App info", size = 15.sp) }, { onDismiss(); Services.apps.details(app) },
             leadingIcon = { Icon(Icons.Rounded.Info, null) }, colors = colors)
         DropdownMenuItem({ FText("Play Store", size = 15.sp) }, {

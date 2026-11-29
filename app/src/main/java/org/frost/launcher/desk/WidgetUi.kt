@@ -170,10 +170,11 @@ fun SheetButton(label: String, icon: ImageVector, danger: Boolean = false, onCli
 
 /** The home screen's long-press menu. */
 @Composable
-fun HomeMenu(onWidgets: () -> Unit, onWallpaper: () -> Unit, onSettings: () -> Unit, onNotes: () -> Unit, onClose: () -> Unit) {
+fun HomeMenu(onWidgets: () -> Unit, onApps: () -> Unit, onWallpaper: () -> Unit, onSettings: () -> Unit, onNotes: () -> Unit, onClose: () -> Unit) {
     Sheet(title = "Home", onClose = onClose) {
         Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             MenuRow("Widgets", "Add a widget to the home page", Icons.Rounded.Widgets, onWidgets)
+            MenuRow("Apps", "Put apps on the home page", Icons.Rounded.Apps, onApps)
             MenuRow("Frost Notes", "Also from the strip at the top-right edge, in any app", Icons.Rounded.EditNote, onNotes)
             MenuRow("Wallpaper", "Change the wallpaper", Icons.Rounded.Wallpaper, onWallpaper)
             MenuRow("Frost settings", "Clock, weather, gestures, permissions", Icons.Rounded.Settings, onSettings)
@@ -193,6 +194,33 @@ fun MenuRow(title: String, sub: String, icon: ImageVector, onClick: () -> Unit) 
         Column {
             FText(title, size = 16.sp)
             FText(sub, size = 12.sp, color = Frost.muted)
+        }
+    }
+}
+
+/** Tick apps to put them on the home page (or untick to take them off). */
+@Composable
+fun AppPicker(onClose: () -> Unit) {
+    val apps = org.frost.launcher.Services.apps.apps
+    Sheet(title = "Apps on the home page", onClose = onClose) {
+        LazyColumn(Modifier.fillMaxWidth()) {
+            items(apps, key = { it.key }) { app ->
+                val on = Pins.onHome(app)
+                val cached = org.frost.launcher.Services.apps.cachedIcon(app)
+                val icon = cached ?: produceState<ImageBitmap?>(null, app.key) { value = org.frost.launcher.Services.apps.icon(app) }.value
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                        .pressable { if (on) Pins.removeHome(app) else Pins.addHome(app) }
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Box(Modifier.size(40.dp)) { icon?.let { Image(it, null, Modifier.fillMaxSize()) } }
+                    FText(app.label, Modifier.weight(1f), size = 16.sp)
+                    Icon(if (on) Icons.Rounded.CheckCircle else Icons.Rounded.AddCircleOutline, null,
+                        Modifier.size(24.dp), tint = if (on) Frost.accent else Frost.muted)
+                }
+            }
         }
     }
 }

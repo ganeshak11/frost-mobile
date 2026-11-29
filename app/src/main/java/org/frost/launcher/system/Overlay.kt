@@ -79,7 +79,7 @@ class NotesOverlay(private val ctx: Context) {
         strip?.visibility = View.GONE
         val o = OverlayOwner()
         val root = BackFrame(ctx) { close() }
-        root.addView(ComposeView(ctx).apply { setContent { FrostTheme { NotesPanel(store) { close() } } } })
+        root.addView(ComposeView(ctx).apply { setContent { FrostTheme { org.frost.launcher.ui.FrostTextMenuHost { NotesPanel(store) { close() } } } } })
         root.setViewTreeLifecycleOwner(o)
         root.setViewTreeSavedStateRegistryOwner(o)
         val lp = WindowManager.LayoutParams(

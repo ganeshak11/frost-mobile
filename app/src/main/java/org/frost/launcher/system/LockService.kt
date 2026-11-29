@@ -31,6 +31,7 @@ class LockService : AccessibilityService() {
     }
     override fun onUnbind(intent: Intent?): Boolean {
         instance = null
+        scheduleOff(this)                 // unbound but maybe still listed as enabled
         return super.onUnbind(intent)
     }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
@@ -41,7 +42,10 @@ class LockService : AccessibilityService() {
         private var instance: LockService? = null
         private val pending = mutableListOf<Int>()
         private val main = Handler(Looper.getMainLooper())
-        private val off = Runnable { instance?.let { setEnabled(it, false) } }
+        private lateinit var app: Context
+        // Works off the app context, not the bound service: if the system unbinds the service
+        // before this runs (some ROMs do around screen lock), it must still be switched off.
+        private val off = Runnable { if (::app.isInitialized) setEnabled(app, false) }
         private var giveUp: Runnable? = null
 
         /** The lock screen is up (or the phone is locked behind it). */
@@ -70,8 +74,21 @@ class LockService : AccessibilityService() {
 
         private fun scheduleOff(ctx: Context) {
             if (!onDemand(ctx)) return
+            app = ctx.applicationContext
             main.removeCallbacks(off)
             main.postDelayed(off, 1500)
+        }
+
+        /**
+         * Safety net, run whenever Frost comes to the front: if the service is still listed as
+         * enabled and no action is waiting for it, switch it off. A standing accessibility
+         * service is what makes UPI and banking apps refuse to pay.
+         */
+        fun ensureOff(ctx: Context) {
+            if (!onDemand(ctx) || pending.isNotEmpty() || !isEnabled(ctx)) return
+            app = ctx.applicationContext
+            main.removeCallbacks(off)
+            setEnabled(app, false)
         }
 
         /** Run a global action, switching the service on for it if needed. False if it can't. */

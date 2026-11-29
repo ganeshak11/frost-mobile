@@ -136,6 +136,7 @@ class MainActivity : ComponentActivity() {
         runCatching { Widgets.host.startListening() }
         Services.permissionsVersion++     // permissions may have changed in Settings meanwhile
         org.frost.launcher.system.Notes.refreshStrip()   // e.g. "Display over other apps" was just allowed
+        org.frost.launcher.system.LockService.ensureOff(this) // never leave the lock service on (UPI apps)
         Services.link.kick()
     }
 
@@ -157,6 +158,7 @@ class MainActivity : ComponentActivity() {
 private sealed interface Overlay {
     data object Menu : Overlay
     data object Picker : Overlay
+    data object Apps : Overlay
     data object Settings : Overlay
     data class Edit(val w: PlacedWidget) : Overlay
 }
@@ -240,6 +242,7 @@ private fun Root(homePresses: SharedFlow<Unit>, spotlightRequests: MutableShared
         when (val o = overlay) {
             Overlay.Menu -> HomeMenu(
                 onWidgets = { overlay = Overlay.Picker },
+                onApps = { overlay = Overlay.Apps },
                 onWallpaper = {
                     overlay = null
                     runCatching { ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper")
@@ -257,6 +260,7 @@ private fun Root(homePresses: SharedFlow<Unit>, spotlightRequests: MutableShared
                 scope.launch { if (sideways.currentPage != 1) sideways.animateScrollToPage(1) }
                 onAddWidget(it)
             }, onClose = { overlay = null })
+            Overlay.Apps -> org.frost.launcher.desk.AppPicker { overlay = null }
             Overlay.Settings -> SettingsPage { overlay = null }
             is Overlay.Edit -> WidgetEditor(o.w) { overlay = null }
             null -> {}
